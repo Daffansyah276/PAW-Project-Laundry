@@ -1,4 +1,4 @@
-const { askGemini } = require('../services/gemini.service');
+const geminiService = require('../services/gemini.service');
 
 /**
  * POST /api/chat
@@ -8,7 +8,7 @@ exports.chat = async (req, res) => {
     const { message } = req.body;
 
     try {
-        const reply = await askGemini(message, req.session?.user);
+        const reply = await geminiService.askGemini(message, req.session?.user);
 
         return res.status(200).json({
             success: true,

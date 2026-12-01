@@ -1,4 +1,4 @@
-const { getGeminiModel } = require('../config/gemini');
+const geminiConfig = require('../config/gemini');
 const Produk = require('../models/produkModel');
 const Pesanan = require('../models/pesananModel');
 
@@ -149,7 +149,7 @@ const askGemini = async (userMessage, user) => {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-            const result = await getGeminiModel().generateContent(promptWithContext);
+            const result = await geminiConfig.getGeminiModel().generateContent(promptWithContext);
             const text = result.response.text();
 
             if (!text || text.trim() === '') {

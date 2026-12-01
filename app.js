@@ -59,4 +59,8 @@ const start = async () => {
     }
 };
 
-start();
+if (process.env.NODE_ENV !== 'test' && require.main === module) {
+    start();
+}
+
+module.exports = app;

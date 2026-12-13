@@ -149,6 +149,8 @@ const askGemini = async (userMessage, user) => {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
+            const startTime = Date.now();
+            const latency = Date.now() - startTime;
             const result = await geminiConfig.getGeminiModel().generateContent(promptWithContext);
             const text = result.response.text();
 

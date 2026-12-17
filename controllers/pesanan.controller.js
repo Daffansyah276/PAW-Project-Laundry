@@ -3,9 +3,11 @@ const Pesanan = require('../models/pesananModel');
 const Notifikasi = require('../models/notifikasiModel');
 const User = require('../models/userModel');
 const { sendNewOrderToAdmin, sendStatusToCustomer } = require('../services/email.service');
+const { sendNewOrderNotification, sendOrderStatusNotification } = require('../services/telegram.service');
+const laundryService = require('../services/laundry.service');
+const { formatRupiah } = require('../utils/format');
 
-const STATUSES = ['Dicuci', 'Kering', 'Disetrika', 'Siap Ambil', 'Diambil'];
-const formatRupiah = (angka) => `Rp ${Number(angka).toLocaleString('id-ID')}`;
+const STATUSES = laundryService.ORDER_STATUSES;
 
 exports.newForm = async (req, res) => {
     const produk = await Produk.getAll();
@@ -26,7 +28,10 @@ exports.create = async (req, res) => {
     try {
         const pesanan = await Pesanan.Pesanan.create({ kode, customerId: req.session.user.id, namaPelanggan: req.session.user.nama, layanan: produk.nama, hargaPerKg: produk.harga, berat: beratAngka, catatan: (catatan || '').trim(), estimasiSelesai });
         await Notifikasi.Notifikasi.create({ userId: req.session.user.id, pesan: `Pesanan ${pesanan.kode} telah diterima dan sedang berstatus Dicuci.` });
-        await sendNewOrderToAdmin(pesanan);
+        await Promise.allSettled([
+            sendNewOrderToAdmin(pesanan),
+            sendNewOrderNotification(pesanan),
+        ]);
         return res.redirect('/pesanan-saya');
     } catch (err) {
         console.error('[Pesanan] Gagal membuat pesanan:', err.message);
@@ -44,15 +49,14 @@ exports.adminOrders = async (req, res) => res.render('admin-pesanan', { pesanan:
 
 exports.updateStatus = async (req, res) => {
     const { status } = req.body;
-    if (!STATUSES.includes(status)) return res.status(400).send('Status pesanan tidak valid.');
-    const pesanan = await Pesanan.findById(req.params.id);
-    if (!pesanan) return res.status(404).send('Pesanan tidak ditemukan.');
-    await pesanan.update({ status });
-    const pesan = status === 'Siap Ambil'
-        ? `Cucian ${pesanan.kode} sudah siap diambil. Terima kasih telah menggunakan Laundry Syah Jehan.`
-        : `Status pesanan ${pesanan.kode} diperbarui menjadi: ${status}.`;
-    await Notifikasi.Notifikasi.create({ userId: pesanan.customerId, pesan });
+    const result = await laundryService.updateOrderStatus({ id: req.params.id, status });
+    if (result.error) return res.status(result.httpStatus).send(result.error);
+
+    const { pesanan } = result;
     const customer = await User.User.findByPk(pesanan.customerId);
-    if (customer) await sendStatusToCustomer(pesanan, customer.email, status);
+    await Promise.allSettled([
+        customer ? sendStatusToCustomer(pesanan, customer.email, status) : Promise.resolve(),
+        sendOrderStatusNotification(pesanan, status),
+    ]);
     return res.redirect('/admin/pesanan');
 };

@@ -10,6 +10,7 @@ const seedProduk = require('./utils/seeder');
 const User = require('./models/userModel');
 require('./models/pesananModel');
 require('./models/notifikasiModel');
+const telegramService = require('./services/telegram.service');
 
 const app = express();
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -52,6 +53,7 @@ const start = async () => {
         await seedProduk();
         app.listen(PORT, () => {
             console.log(`Server Laundry Syah Jehan berjalan di http://localhost:${PORT}`);
+            telegramService.startPolling();
         });
     } catch (err) {
         console.error('Gagal terhubung ke database:', err.message);
@@ -60,6 +62,14 @@ const start = async () => {
 };
 
 if (process.env.NODE_ENV !== 'test' && require.main === module) {
+    process.on('SIGINT', () => {
+        telegramService.stopPolling();
+        process.exit(0);
+    });
+    process.on('SIGTERM', () => {
+        telegramService.stopPolling();
+        process.exit(0);
+    });
     start();
 }
 
